@@ -46,3 +46,4 @@ def cron(authorization: str = Header(default="")):
     if authorization != f"Bearer {os.getenv('CRON_SECRET')}":
         raise HTTPException(401)
     return {"updated": worker.refresh_all()}
+
