@@ -1,0 +1,18 @@
+# Neon
+.neon
+
+# Secrets: ne jamais mettre sur GitHub
+.env
+.env.*
+!.env.example
+backend/.env
+frontend/.env*
+
+# Dependances et builds
+node_modules/
+dist/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.vercel/

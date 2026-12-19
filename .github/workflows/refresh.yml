@@ -1,0 +1,23 @@
+# Met a jour les conteneurs suivis toutes les heures (gratuit).
+# Secrets a creer dans GitHub (Settings > Secrets and variables > Actions):
+#   BACKEND_URL  = https://ton-backend.vercel.app   (sans / a la fin)
+#   CRON_SECRET  = la meme valeur que dans Vercel
+name: refresh-containers
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch: {}
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Appeler /api/cron/refresh
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -fsS --max-time 120 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$BACKEND_URL/api/cron/refresh"
