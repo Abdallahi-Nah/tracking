@@ -16,3 +16,6 @@ venv/
 __pycache__/
 *.pyc
 .vercel/
+
+# copie generee au build (npm run build)
+frontend/public/maplibre-gl-worker.mjs

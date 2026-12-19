@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "mkdir -p public && cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs public/",
     "dev": "vite",
+    "prebuild": "mkdir -p public && cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs public/",
     "build": "vite build"
   },
   "dependencies": {

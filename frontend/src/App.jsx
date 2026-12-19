@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 
+// المعالج (worker) يُنسخ إلى public عند البناء، حتى يعمل في الإنتاج على Vercel
+maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs");
+
 const AR = {
   "empty out": "خروج الحاوية فارغة",
   "full in": "دخول الحاوية مشحونة",
