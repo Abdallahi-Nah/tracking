@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
+import { describe } from "./cities";
 
 // المعالج (worker) يُنسخ إلى public عند البناء، حتى يعمل في الإنتاج على Vercel
 maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs");
@@ -124,6 +125,11 @@ function RouteMap({ current, dest, pastPath, pos }) {
       <path d="M4 27c2.5 0 2.5-1.6 5-1.6S11.5 27 14 27s2.5-1.6 5-1.6 2.5 1.6 5 1.6 2.5-1.6 4-1.6" fill="none" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round"/>
     </svg>`;
     s.green.getElement().appendChild(ship);
+    s.tag = document.createElement("div");   // اسم المدينة فوق السهم الأخضر
+    s.tag.className = "geo-tag";
+    s.green.getElement().appendChild(s.tag);
+    s.setTag = (p) => { s.tag.innerHTML = describe(p[0], p[1]).map((x, i) => `<${i ? "small" : "b"}>${x}</${i ? "small" : "b"}>`).join(""); };
+    s.setTag(pos);
     s.red = dest && dest !== current
       ? new maplibregl.Marker({ color: "#dc2626" }).setLngLat([dest.lng, dest.lat]).addTo(map)
       : null;
@@ -207,6 +213,7 @@ function RouteMap({ current, dest, pastPath, pos }) {
       const k = Math.min(1, (t - t0) / 1500);
       s.green.setLngLat([from.lng + (lng - from.lng) * k, from.lat + (lat - from.lat) * k]);
       if (k < 1) s.raf = requestAnimationFrame(step);
+      else s.setTag && s.setTag([lng, lat]);
     };
     s.raf = requestAnimationFrame(step);
     s.sync && s.sync();
