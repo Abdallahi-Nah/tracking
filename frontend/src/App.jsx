@@ -163,7 +163,9 @@ function RouteMap({ current, dest, pastPath, pos, ahead }) {
       map.getStyle().layers.forEach((l) => {
         if (l.type === "symbol" && l.layout && l.layout["text-field"]) {
           map.setLayoutProperty(l.id, "text-field", [
-            "coalesce", ["get", "name:ar"], ["get", "name_ar"], ["get", "name"],
+            "case",
+            ["any", ["==", ["get", "name:en"], "Israel"], ["==", ["get", "name"], "Israel"]], "غزة",
+            ["coalesce", ["get", "name:ar"], ["get", "name_ar"], ["get", "name"]],
           ]);
         }
       });
