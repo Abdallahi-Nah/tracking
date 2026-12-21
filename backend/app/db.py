@@ -8,25 +8,38 @@ def conn():
 
 
 def save(t):
-    """Save tracking. Return (shipment_id, status_changed)."""
+    """Enregistre le suivi. Retourne (shipment_id, changes).
+    changes = {first, status_changed, eta_changed, new_events} ; new_events = evenements reels (pas estimes) jamais vus."""
+    from .ar import is_estimate
+
     with conn() as c:
-        old = c.execute("SELECT id, status FROM shipments WHERE number=%s", (t.number,)).fetchone()
+        old = c.execute("SELECT id, status, eta FROM shipments WHERE number=%s", (t.number,)).fetchone()
         row = c.execute(
             """INSERT INTO shipments (number, carrier, status, eta, updated_at)
                VALUES (%s,%s,%s,%s, now())
                ON CONFLICT (number) DO UPDATE
                SET carrier=EXCLUDED.carrier, status=EXCLUDED.status,
                    eta=EXCLUDED.eta, updated_at=now()
-               RETURNING id""",
+               RETURNING id, eta""",
             (t.number, t.carrier, t.status, t.eta),
         ).fetchone()
+        new_events = []
         for e in t.events:
-            c.execute(
+            ins = c.execute(
                 """INSERT INTO events (shipment_id,label,location,lat,lng,occurred_at)
-                   VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING""",
+                   VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id""",
                 (row["id"], e.label, e.location, e.lat, e.lng, e.occurred_at),
-            )
-        return row["id"], bool(old and old["status"] != t.status)
+            ).fetchone()
+            if ins and not is_estimate(e.label):
+                new_events.append(e)
+        changes = {
+            "first": old is None,
+            "status_changed": bool(old and old["status"] != t.status),
+            "eta_changed": bool(old and old["eta"] is not None and row["eta"] is not None and old["eta"] != row["eta"]),
+            "new_events": [] if old is None else new_events,
+            "eta": row["eta"],
+        }
+        return row["id"], changes
 
 
 def get(number):
