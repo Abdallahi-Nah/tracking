@@ -13,7 +13,10 @@ def save(t):
     from .ar import is_estimate
 
     with conn() as c:
-        old = c.execute("SELECT id, status, eta FROM shipments WHERE number=%s", (t.number,)).fetchone()
+        old = c.execute("SELECT id, status, eta, carrier FROM shipments WHERE number=%s", (t.number,)).fetchone()
+        switched = bool(old and old["carrier"] != t.carrier)
+        if switched:  # autre source: ses libelles different, on remplace l'historique (pas de doublons, pas d'alerte)
+            c.execute("DELETE FROM events WHERE shipment_id=%s", (old["id"],))
         row = c.execute(
             """INSERT INTO shipments (number, carrier, status, eta, updated_at)
                VALUES (%s,%s,%s,%s, now())
@@ -34,12 +37,18 @@ def save(t):
                 new_events.append(e)
         changes = {
             "first": old is None,
-            "status_changed": bool(old and old["status"] != t.status),
-            "eta_changed": bool(old and old["eta"] is not None and row["eta"] is not None and old["eta"] != row["eta"]),
-            "new_events": [] if old is None else new_events,
+            "status_changed": bool(old and not switched and old["status"] != t.status),
+            "eta_changed": bool(old and not switched and old["eta"] is not None and row["eta"] is not None and old["eta"] != row["eta"]),
+            "new_events": [] if (old is None or switched) else new_events,
             "eta": row["eta"],
         }
         return row["id"], changes
+
+
+def meta(number):
+    """carrier + updated_at du suivi enregistre (ou None)."""
+    with conn() as c:
+        return c.execute("SELECT carrier, updated_at FROM shipments WHERE number=%s", (number,)).fetchone()
 
 
 def get(number):

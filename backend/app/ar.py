@@ -38,6 +38,7 @@ PLACES = {
     'singapore': 'سنغافورة',
     'port said': 'بورسعيد',
     'algeciras': 'الجزيرة الخضراء',
+    'tanger': 'طنجة المتوسط',
     'tangier': 'طنجة',
     'casablanca': 'الدار البيضاء',
     'dakar': 'داكار',

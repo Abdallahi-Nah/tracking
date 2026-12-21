@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import { describe } from "./cities";
-import { seaRoute, pointAt } from "./routes";
+import { buildLegs, positionAt } from "./routes";
 
 // المعالج (worker) يُنسخ إلى public عند البناء، حتى يعمل في الإنتاج على Vercel
 maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs");
@@ -44,6 +44,7 @@ const PLACES = {
   singapore: "سنغافورة",
   "port said": "بورسعيد",
   algeciras: "الجزيرة الخضراء",
+  tanger: "طنجة المتوسط",
   tangier: "طنجة",
   casablanca: "الدار البيضاء",
   dakar: "داكار",
@@ -96,11 +97,11 @@ const fc = (coords) => ({
   features: coords.length >= 2 ? [{ type: "Feature", geometry: { type: "LineString", coordinates: coords } }] : [],
 });
 
-function RouteMap({ current, dest, pastPath, pos, ahead }) {
+function RouteMap({ current, dest, pastPath, pos, ahead, behind }) {
   const box = useRef(null);
   const st = useRef({});
   const props = useRef();
-  props.current = { current, dest, pastPath, pos, ahead };
+  props.current = { current, dest, pastPath, pos, ahead, behind };
 
   // رسم الخريطة مرة واحدة لكل حاوية
   useEffect(() => {
@@ -179,9 +180,9 @@ function RouteMap({ current, dest, pastPath, pos, ahead }) {
     });
 
     s.sync = () => {
-      const { current, dest, pastPath, pos, ahead } = props.current;
+      const { current, dest, pastPath, pos, ahead, behind } = props.current;
       if (!s.ready) return;
-      map.getSource("past").setData(fc([...pastPath.map((p) => [p[1], p[0]]), pos]));
+      map.getSource("past").setData(fc([...pastPath.map((p) => [p[1], p[0]]), ...behind, pos]));
       map.getSource("link").setData(fc(dest && dest !== current ? [pos, ...ahead] : []));
     };
 
@@ -203,7 +204,7 @@ function RouteMap({ current, dest, pastPath, pos, ahead }) {
       s.red.setPopup(popup(["🏁 ميناء الوصول", place(dest.location), fmt(dest.occurred_at)]));
     }
     s.sync && s.sync();
-  }, [current, dest, pastPath, ahead]);
+  }, [current, dest, pastPath, ahead, behind]);
 
   // تحريك السهم الأخضر بسلاسة إلى الموقع الجديد
   useEffect(() => {
@@ -296,21 +297,16 @@ export default function App() {
     };
   }, [data]);
 
-  // مسار بحري تقديري من آخر حدث فعلي إلى ميناء الوصول
-  const route = useMemo(() => (current && dest && dest !== current
-    ? seaRoute([current.lng, current.lat], [dest.lng, dest.lat]) : null), [current, dest]);
+  // مقاطع المسار البحري (تقديري): من آخر حدث فعلي عبر الموانئ المخططة إلى ميناء الوصول
+  const legs = useMemo(() => (current && dest && dest !== current ? buildLegs(current, data?.events || [], dest) : []),
+    [current, dest, data]);
 
-  // الموقع التقديري على المسار البحري حسب الوقت بين آخر حدث والوصول المتوقع
-  const { pos, ahead } = useMemo(() => {
-    if (!current) return { pos: null, ahead: [] };
-    const base = [current.lng, current.lat];
-    if (!route || !current.occurred_at || !dest.occurred_at) return { pos: base, ahead: route ? route.slice(1) : [] };
-    const t0 = new Date(current.occurred_at).getTime();
-    const t1 = new Date(dest.occurred_at).getTime();
-    const k = t1 > t0 ? Math.min(1, Math.max(0, (now - t0) / (t1 - t0))) : 0;
-    const { pos, idx } = pointAt(route, k);
-    return { pos, ahead: route.slice(idx + 1) };
-  }, [current, dest, route, now]);
+  // الموقع التقديري على المسار حسب أوقات المغادرة والوصول لكل مقطع
+  const { pos, ahead, behind } = useMemo(() => {
+    if (!current) return { pos: null, ahead: [], behind: [] };
+    if (!legs.length) return { pos: [current.lng, current.lat], ahead: [], behind: [] };
+    return positionAt(legs, now);
+  }, [current, legs, now]);
 
   const badge = /deliver|available/i.test(data?.status || "") ? "ok" : /unknown|new/i.test(data?.status || "") ? "idle" : "";
   const events = [...(data?.events || [])].reverse();
@@ -349,7 +345,7 @@ export default function App() {
             <div className="grid">
               <section className="card">
                 {current && pos && (
-                  <RouteMap key={data.number} current={current} dest={dest} pastPath={pastPath} pos={pos} ahead={ahead} />
+                  <RouteMap key={data.number} current={current} dest={dest} pastPath={pastPath} pos={pos} ahead={ahead} behind={behind} />
                 )}
                 <p className="note">
                   آخر تحديث: {updated ? new Date(updated).toLocaleTimeString("ar-EG-u-nu-latn", { hour12: false }) : "-"} · يتم التحديث كل دقيقة · الموقع والمسار البحري تقديريان
