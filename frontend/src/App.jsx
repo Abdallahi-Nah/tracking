@@ -129,7 +129,7 @@ function RouteMap({ current, dest, pastPath, pos, ahead }) {
     s.tag = document.createElement("div");   // اسم المدينة فوق السهم الأخضر
     s.tag.className = "geo-tag";
     s.green.getElement().appendChild(s.tag);
-    s.setTag = (p) => { s.tag.innerHTML = describe(p[0], p[1]).map((x, i) => `<${i ? "small" : "b"}>${x}</${i ? "small" : "b"}>`).join(""); };
+    s.setTag = (p) => { s.tag.innerHTML = describe(p[0], p[1], props.current.ahead).map((x, i) => `<${i ? "small" : "b"}>${x}</${i ? "small" : "b"}>`).join(""); };
     s.setTag(pos);
     s.red = dest && dest !== current
       ? new maplibregl.Marker({ color: "#dc2626" }).setLngLat([dest.lng, dest.lat]).addTo(map)

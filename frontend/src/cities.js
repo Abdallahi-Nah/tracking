@@ -46,9 +46,41 @@ export function nearest(lng, lat) {
   return { city: best[0], country: best[1], d: bd };
 }
 
-export function describe(lng, lat) {
-  const { city, country, d } = nearest(lng, lat);
-  if (d <= 30) return [`${city}، ${country}`];
-  const dist = d < 1 ? `${Math.round(d * 1000)} م` : `${Math.round(d).toLocaleString("en-US")} كم`;
-  return ["في البحر", `يبعد ${dist} عن ${city}، ${country}`];
+// أقرب مدينة قادمة على ما تبقى من المسار: [المدينة، الدولة، المسافة على المسار بالكم]
+export function nextCity(pos, ahead) {
+  const line = [pos, ...ahead];
+  const seg = [], cum = [0];
+  for (let i = 1; i < line.length; i++) {
+    seg.push(km(line[i - 1][1], line[i - 1][0], line[i][1], line[i][0]));
+    cum.push(cum[i - 1] + seg[i - 1]);
+  }
+  let best = null;
+  for (const c of CITIES) {
+    for (let i = 0; i < seg.length; i++) {
+      const [x0, y0] = line[i], [x1, y1] = line[i + 1];
+      const k = Math.cos((c[2] * Math.PI) / 180);
+      const dx = (x1 - x0) * k, dy = y1 - y0;
+      const len2 = dx * dx + dy * dy;
+      const t = len2 ? Math.max(0, Math.min(1, (((c[3] - x0) * k) * dx + (c[2] - y0) * dy) / len2)) : 0;
+      const d = km(c[2], c[3], y0 + dy * t, x0 + (x1 - x0) * t);
+      const along = cum[i] + seg[i] * t;
+      if (d <= 200 && (!best || along < best.along)) best = { c, along };
+    }
+  }
+  if (!best && line.length > 1) {   // لا مدينة قرب المسار: نستعمل أقرب مدينة إلى نهايته
+    const end = line[line.length - 1];
+    const n = nearest(end[0], end[1]);
+    best = { c: [n.city, n.country], along: cum[cum.length - 1] };
+  }
+  return best && { city: best.c[0], country: best.c[1], d: best.along };
+}
+
+const fmtKm = (d) => (d < 1 ? `${Math.round(d * 1000)} م` : `${Math.round(d).toLocaleString("en-US")} كم`);
+
+export function describe(lng, lat, ahead = []) {
+  const here = nearest(lng, lat);
+  if (here.d <= 30) return [`${here.city}، ${here.country}`];
+  const nx = ahead.length ? nextCity([lng, lat], ahead) : null;
+  if (nx) return ["في البحر", `يبعد ${fmtKm(nx.d)} عن المدينة القادمة: ${nx.city}، ${nx.country}`];
+  return ["في البحر", `يبعد ${fmtKm(here.d)} عن ${here.city}، ${here.country}`];
 }
