@@ -278,6 +278,13 @@ export default function App() {
     setMsg(r.ok ? "تم تفعيل تنبيه واتساب ✅" : "حدث خطأ");
   }
 
+  async function openTelegram() {
+    const info = await fetch("/api/telegram/info").then((r) => r.json()).catch(() => ({}));
+    if (!info.username) return setMsg("تنبيه تيليغرام غير مفعّل بعد");
+    window.open(`https://t.me/${info.username}?start=${encodeURIComponent(data.number)}`, "_blank", "noopener");
+    setMsg("افتح تيليغرام واضغط «Start» لتفعيل التنبيه");
+  }
+
   const { current, dest, pastPath } = useMemo(() => {
     const points = (data?.events || []).filter((e) => e.lat != null && e.lng != null);
     const isFuture = (e) => /\((estimated|planned)\)/.test(e.label);
@@ -367,7 +374,9 @@ export default function App() {
                 </section>
 
                 <section className="card">
-                  <h3>تنبيه واتساب</h3>
+                  <h3>التنبيهات</h3>
+                  <button className="tg" onClick={openTelegram}>✈️ تنبيه عبر تيليغرام</button>
+                  <h4 className="alt">أو عبر واتساب</h4>
                   <div className="wa">
                     <input value={phone} onChange={(e) => setPhone(e.target.value)}
                       placeholder="22212345678" inputMode="tel" />
